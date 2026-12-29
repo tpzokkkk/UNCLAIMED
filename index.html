@@ -1,1 +1,990 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>《無名之身》THE UNCLAIMED</title>
+  <style>
+    :root {
+      --bg: #070c13;
+      --bar: #0c141f;
+      --line: rgba(143, 174, 206, 0.22);
+      --text: #e6eef7;
+      --muted: #8ea4bc;
+      --blue: #4da3ff;
+      --red: #e05252;
+      --ok: #5ec28a;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      min-height: 100vh;
+      background: var(--bg);
+      color: var(--text);
+      font-family: "Noto Sans TC", system-ui, -apple-system, sans-serif;
+      display: flex;
+      flex-direction: column;
+    }
+    header {
+      height: 52px;
+      padding: 0 18px;
+      background: var(--bar);
+      border-bottom: 1px solid var(--line);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+    }
+    .brand {
+      display: flex;
+      align-items: baseline;
+      gap: 14px;
+      font-size: 0.92rem;
+    }
+    .brand span { color: var(--muted); font-size: 0.84rem; }
+    .nav { display: flex; gap: 8px; }
+    button {
+      background: #142233;
+      color: var(--text);
+      border: 1px solid rgba(143, 174, 206, 0.35);
+      border-radius: 6px;
+      padding: 6px 12px;
+      font-size: 0.82rem;
+      cursor: pointer;
+      transition: 0.15s ease;
+    }
+    button:hover { border-color: var(--blue); }
+    button.active {
+      background: rgba(77, 163, 255, 0.22);
+      border-color: var(--blue);
+      color: #b7d8ff;
+    }
+    button.primary {
+      background: var(--blue);
+      border-color: var(--blue);
+      color: #07101c;
+      font-weight: 700;
+    }
+    main.stage {
+      flex: 1;
+      max-width: 1360px;
+      width: 100%;
+      margin: 18px auto;
+      padding: 0 16px 28px;
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) 320px;
+      gap: 16px;
+      align-items: start;
+    }
+    .left-col {
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+      min-width: 0;
+    }
+    .right-col {
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+      position: sticky;
+      top: 18px;
+    }
+    @media (max-width: 960px) {
+      main.stage { grid-template-columns: 1fr; }
+      .right-col { position: static; }
+    }
+    .canvas-box {
+      background: #132030;
+      border: 1px solid var(--line);
+      border-radius: 10px;
+      padding: 14px;
+      box-shadow: 0 18px 45px rgba(0, 0, 0, 0.45);
+    }
+    .scene-bar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      margin-bottom: 10px;
+      min-height: 32px;
+    }
+    .crumb { font-size: 0.84rem; color: var(--muted); }
+    .scene-actions { display: flex; gap: 8px; }
+    #mainSvg {
+      width: 100%;
+      height: auto;
+      display: block;
+      border-radius: 6px;
+      background: #182636;
+      user-select: none;
+    }
+    .hit { cursor: pointer; }
+    .hit:hover .hit-stroke { stroke: #ffffff; }
+    .hit:hover .svg-btn-text { fill: #1d4ed8; }
+    .hit:hover .key-bg { fill: #263b54; stroke: #4da3ff; }
+    .breath {
+      animation: breath 2.1s ease-in-out infinite;
+      transform-box: fill-box;
+      transform-origin: center;
+    }
+    @keyframes breath {
+      0%, 100% { transform: scale(1); opacity: 0.95; }
+      50% { transform: scale(1.24); opacity: 0.45; }
+    }
+    .page-turn {
+      animation: pageTurn 0.42s cubic-bezier(0.22, 1, 0.36, 1);
+      transform-origin: center;
+    }
+    @keyframes pageTurn {
+      0% { opacity: 0.25; transform: translateX(18px) scale(0.985); }
+      100% { opacity: 1; transform: translateX(0) scale(1); }
+    }
+    .flip-stage {
+      perspective: 1100px;
+      display: none;
+      margin-top: 8px;
+    }
+    .flip-stage.open { display: block; }
+    .flip-card {
+      position: relative;
+      width: 100%;
+      height: 300px;
+      transform-style: preserve-3d;
+      transition: transform 0.6s cubic-bezier(0.22, 1, 0.36, 1);
+      cursor: pointer;
+    }
+    .flip-card.flipped { transform: rotateY(180deg); }
+    .flip-face {
+      position: absolute;
+      inset: 0;
+      backface-visibility: hidden;
+      border-radius: 10px;
+      overflow: hidden;
+      border: 1px solid var(--line);
+      background: #0e1824;
+    }
+    .flip-face svg { width: 100%; height: 100%; display: block; }
+    .flip-face.back { transform: rotateY(180deg); }
+    .dialogue-box {
+      background: #0e1723;
+      border: 1px solid var(--line);
+      border-radius: 8px;
+      padding: 16px;
+      line-height: 1.8;
+      color: #d8e5f2;
+      font-size: 0.93rem;
+      white-space: pre-line;
+      min-height: 220px;
+      box-shadow: 0 12px 30px rgba(0, 0, 0, 0.35);
+    }
+    .dialogue-box.updated {
+      border-color: rgba(77, 163, 255, 0.75);
+      box-shadow: 0 0 0 1px rgba(77, 163, 255, 0.35), 0 12px 30px rgba(0, 0, 0, 0.45);
+    }
+    .dialogue-label {
+      font-size: 0.78rem;
+      color: var(--blue);
+      letter-spacing: 0.08em;
+      margin-bottom: 8px;
+      font-weight: 700;
+    }
+    .lock-bar {
+      display: none;
+      flex-wrap: wrap;
+      gap: 8px;
+      align-items: center;
+      background: #0e1723;
+      border: 1px solid var(--line);
+      border-radius: 8px;
+      padding: 10px 14px;
+    }
+    .lock-bar.open { display: flex; }
+    .note-wrap {
+      display: none;
+      max-width: 860px;
+      width: 100%;
+      margin: 22px auto;
+      padding: 0 16px 32px;
+    }
+    .note-wrap.open { display: block; }
+    .note-card {
+      background: #0f1926;
+      border: 1px solid var(--line);
+      border-radius: 12px;
+      padding: 20px;
+    }
+    .grid-2 {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 12px;
+      margin-top: 12px;
+    }
+    @media (max-width: 680px) { .grid-2 { grid-template-columns: 1fr; } }
+    .field {
+      background: #142131;
+      border: 1px solid var(--line);
+      border-radius: 8px;
+      padding: 10px;
+    }
+    .field label {
+      display: block;
+      font-size: 0.82rem;
+      color: #9ecbff;
+      margin-bottom: 6px;
+      font-weight: 700;
+    }
+    select, textarea {
+      width: 100%;
+      background: #091019;
+      color: var(--text);
+      border: 1px solid var(--line);
+      border-radius: 6px;
+      padding: 8px;
+      font-family: inherit;
+      font-size: 0.86rem;
+    }
+    .out-box {
+      margin-top: 14px;
+      background: rgba(77, 163, 255, 0.1);
+      border: 1px solid rgba(77, 163, 255, 0.45);
+      border-radius: 8px;
+      padding: 16px;
+      line-height: 1.85;
+      white-space: pre-line;
+    }
+  </style>
+</head>
+<body>
+  <header>
+    <div class="brand">
+      <strong>《無名之身》</strong>
+      <span>THE UNCLAIMED</span>
+      <span>主衣櫃</span>
+    </div>
+    <div class="nav">
+      <button class="active" id="btnCabinet">主衣櫃</button>
+      <button id="btnNote">推演筆記＆身世表</button>
+    </div>
+  </header>
 
+  <main class="stage" id="cabinetPage">
+    <div class="left-col">
+      <div class="canvas-box">
+        <div class="scene-bar">
+          <div class="crumb" id="crumbText">主衣櫃</div>
+          <div class="scene-actions" id="sceneActions"></div>
+        </div>
+
+        <svg id="mainSvg" viewBox="0 0 960 520" role="img" aria-label="衣櫃探索畫面">
+          <g id="svgContent"></g>
+        </svg>
+
+        <div class="flip-stage" id="flipStage">
+          <div class="flip-card" id="flipCard">
+            <div class="flip-face" id="flipFront"></div>
+            <div class="flip-face back" id="flipBack"></div>
+          </div>
+        </div>
+      </div>
+
+      <div class="lock-bar" id="lockBar"></div>
+    </div>
+
+    <aside class="right-col">
+      <div class="dialogue-box" id="dialogueBox">
+        <div class="dialogue-label" id="dialogueLabel">觀察筆記</div>
+        <div id="dialogueText">「他們有名字，卻在最後一哩路失去了歸屬。」</div>
+      </div>
+    </aside>
+  </main>
+
+  <section class="note-wrap" id="notePage">
+    <div class="note-card">
+      <h2 style="margin:0 0 6px;">推演筆記＆身世表</h2>
+      <div style="color:var(--muted);font-size:0.84rem;">整合你在信封、票券、書冊與夾層中拼湊出的名字與線索。</div>
+
+      <div class="grid-2">
+        <div class="field">
+          <label for="guessName">推論對象</label>
+          <select id="guessName">
+            <option value="林志明">林志明</option>
+            <option value="陳雅惠">陳雅惠</option>
+            <option value="周柏宇">周柏宇</option>
+          </select>
+        </div>
+        <div class="field">
+          <label for="guessRelation">家庭與聯繫狀態</label>
+          <select id="guessRelation">
+            <option value="原生家庭失聯、聯繫斷裂">原生家庭失聯、聯繫斷裂</option>
+            <option value="無合法戶籍可比對家屬">無合法戶籍可比對家屬</option>
+            <option value="孤兒無直系血親、海外旁系推託">孤兒無直系血親、海外旁系推託</option>
+          </select>
+        </div>
+        <div class="field">
+          <label for="guessEconomy">生計與紀錄痕跡</label>
+          <select id="guessEconomy">
+            <option value="逾期帳單與低餘額存摺">逾期帳單與低餘額存摺</option>
+            <option value="現領排班與缺漏證件影本">現領排班與缺漏證件影本</option>
+            <option value="育幼院結案證明與跨國郵件">育幼院結案證明與跨國郵件</option>
+          </select>
+        </div>
+        <div class="field">
+          <label for="guessReason">無人認領主因</label>
+          <select id="guessReason">
+            <option value="病痛與經濟枯竭、公告倒數">病痛與經濟枯竭、公告倒數</option>
+            <option value="身分黑數導致無法核對">身分黑數導致無法核對</option>
+            <option value="跨國成本與冷漠婉拒">跨國成本與冷漠婉拒</option>
+          </select>
+        </div>
+      </div>
+
+      <div style="margin-top:12px;">
+        <label for="noteText" style="display:block;font-size:0.82rem;color:var(--muted);margin-bottom:6px;">補充推演筆記</label>
+        <textarea id="noteText" rows="3" placeholder="寫下你從信封、票券或書頁中記下的名字與線索…"></textarea>
+      </div>
+
+      <div style="margin-top:12px;display:flex;gap:8px;flex-wrap:wrap;">
+        <button class="primary" id="submitGuessBtn">封存推論</button>
+        <button id="backBtn">返回主衣櫃</button>
+      </div>
+
+      <div class="out-box" id="guessOutput" style="display:none;"></div>
+    </div>
+  </section>
+
+  <script>
+    (function () {
+      const NS = "http://www.w3.org/2000/svg";
+      const STORIES = {
+        lin: {
+          answer: "林志明",
+          code: "0507",
+          backstory:
+            "林志明曾與陳怡君結婚，2008 年 5 月 7 號那張合照裡還留著兩人最安穩的笑容。後來妻子離世、原生家庭聯繫斷裂，他獨自扛著反覆發作的病痛與生活開銷，連 420 元的超商帳單都逾期未繳。車票背面的留言像是對某通電話最後的試探，而保險櫃裡剩下的身分證與 19 元存摺，見證他在公告倒數中一步步失去歸屬。",
+          zones: [
+            { id: "coat", x: 345, y: 195, label: "衣桿區", color: "#4da3ff" },
+            { id: "box", x: 345, y: 398, label: "收納盒", color: "#4da3ff" },
+            { id: "drawer", x: 618, y: 245, label: "抽屜", color: "#4da3ff" },
+            { id: "safe", x: 618, y: 400, label: "保險櫃", color: "#e05252" }
+          ],
+          drawCabinet(g) {
+            g.innerHTML = `
+              <rect x="0" y="0" width="960" height="520" fill="#182636" />
+              <polygon points="210,48 750,48 815,84 815,462 750,488 210,488 145,462 145,84" fill="#293d54" stroke="#536e8a" stroke-width="2.5" />
+              <rect x="210" y="48" width="540" height="440" fill="#1e2d3f" stroke="#5d7996" stroke-width="2.5" />
+              <line x1="480" y1="48" x2="480" y2="488" stroke="#7894b0" stroke-width="4" />
+              <line x1="250" y1="108" x2="445" y2="108" stroke="#9db2c9" stroke-width="4" />
+              <path d="M270 116 L330 116 L342 275 L258 275 Z" fill="#4b6075" />
+              <path d="M335 116 L395 116 L408 282 L322 282 Z" fill="#3a4c5e" />
+              <rect x="245" y="335" width="200" height="125" rx="5" fill="#7c6348" stroke="#9e8263" stroke-width="2" />
+              <line x1="480" y1="175" x2="750" y2="175" stroke="#536e8a" stroke-width="3" />
+              <rect x="520" y="196" width="200" height="102" rx="4" fill="#2c3e54" stroke="#6f89a6" stroke-width="2" />
+              <rect x="525" y="338" width="186" height="122" rx="5" fill="#8f3f3f" stroke="#d96b6b" stroke-width="2.5" />
+            `;
+          }
+        },
+        chen: {
+          answer: "陳雅惠",
+          code: null,
+          backstory:
+            "陳雅惠長年遊走在制度邊緣，沒有合法戶籍可供比對家屬。她在工裝口袋、收納箱與抽屜裡留下的，全是現領的工作排班、模糊缺漏的證件影本，以及一封沒有郵票與寄件地址、卻寫著「有陽台的房子」的家書。她把辛苦與缺憾藏在沉默裡，直到生命走到盡頭，也因身分無法核對而難以被認領。",
+          zones: [
+            { id: "folded", x: 345, y: 245, label: "折衣夾層", color: "#4da3ff" },
+            { id: "coat", x: 620, y: 215, label: "工裝口袋", color: "#4da3ff" },
+            { id: "box", x: 345, y: 405, label: "收納箱", color: "#4da3ff" },
+            { id: "drawer", x: 620, y: 405, label: "抽屜", color: "#4da3ff" }
+          ],
+          drawCabinet(g) {
+            g.innerHTML = `
+              <rect x="0" y="0" width="960" height="520" fill="#182636" />
+              <polygon points="210,48 750,48 815,84 815,462 750,488 210,488 145,462 145,84" fill="#293d54" stroke="#536e8a" stroke-width="2.5" />
+              <rect x="210" y="48" width="540" height="440" fill="#1e2d3f" stroke="#5d7996" stroke-width="2.5" />
+              <line x1="480" y1="48" x2="480" y2="488" stroke="#7894b0" stroke-width="4" />
+              <rect x="245" y="185" width="200" height="42" rx="4" fill="#5e5258" />
+              <rect x="245" y="232" width="200" height="42" rx="4" fill="#473d43" />
+              <rect x="245" y="345" width="200" height="115" rx="5" fill="#685647" stroke="#967f6b" stroke-width="2" />
+              <line x1="520" y1="108" x2="725" y2="108" stroke="#9db2c9" stroke-width="4" />
+              <path d="M540 116 L622 116 L632 315 L530 315 Z" fill="#566270" />
+              <path d="M628 116 L708 116 L718 305 L620 305 Z" fill="#424d59" />
+              <rect x="528" y="348" width="184" height="112" rx="5" fill="#2c3e54" stroke="#6f89a6" stroke-width="2" />
+            `;
+          }
+        },
+        zhou: {
+          answer: "周柏宇",
+          code: null,
+          backstory:
+            "周柏宇自幼在陽光育幼院長大，結案證明上沒有父母與手足，襯衫夾層裡那張背面寫著「周柏宇 陽光育幼院」的合照，是他僅存的童年印記。戶籍謄本上列出的親屬只剩遠房旁系與海外地址；當遺體認領通知寄出後，海外親屬以跨國機票太貴、手續麻煩為由婉拒返台，讓他的名字停在無人回應的距離之外。",
+          zones: [
+            { id: "shelf", x: 620, y: 145, label: "層架", color: "#4da3ff" },
+            { id: "folded", x: 620, y: 278, label: "襯衫夾層", color: "#4da3ff" },
+            { id: "bag", x: 345, y: 398, label: "鏡底行囊", color: "#4da3ff" },
+            { id: "mail", x: 620, y: 405, label: "跨國郵件", color: "#e05252" }
+          ],
+          drawCabinet(g) {
+            g.innerHTML = `
+              <rect x="0" y="0" width="960" height="520" fill="#182636" />
+              <polygon points="210,48 750,48 815,84 815,462 750,488 210,488 145,462 145,84" fill="#293d54" stroke="#536e8a" stroke-width="2.5" />
+              <rect x="210" y="48" width="540" height="440" fill="#1e2d3f" stroke="#5d7996" stroke-width="2.5" />
+              <line x1="480" y1="48" x2="480" y2="488" stroke="#7894b0" stroke-width="4" />
+              <rect x="242" y="86" width="205" height="235" rx="5" fill="#2d445c" stroke="#8fb0d1" stroke-width="2.5" />
+              <rect x="242" y="348" width="205" height="112" rx="5" fill="#2c3f54" stroke="#6c8aa8" stroke-width="2" />
+              <line x1="505" y1="188" x2="735" y2="188" stroke="#8c7862" stroke-width="5" />
+              <rect x="528" y="114" width="24" height="72" rx="2" fill="#6f4e37" />
+              <rect x="556" y="124" width="20" height="62" rx="2" fill="#46637f" />
+              <rect x="580" y="108" width="28" height="78" rx="2" fill="#8b7355" />
+              <rect x="612" y="120" width="22" height="66" rx="2" fill="#526578" />
+              <rect x="520" y="235" width="200" height="38" rx="3" fill="#47617d" />
+              <rect x="520" y="280" width="200" height="38" rx="3" fill="#374d66" />
+              <rect x="520" y="348" width="200" height="112" rx="5" fill="#243547" stroke="#d9a75a" stroke-width="2.5" />
+            `;
+          }
+        }
+      };
+
+      const KEYS = ["lin", "chen", "zhou"];
+      const key = KEYS[Math.floor(Math.random() * KEYS.length)];
+      const story = STORIES[key];
+
+      let safeStage = "closed";
+      let enteredCode = "";
+      let mailOpened = false;
+
+      const svg = document.getElementById("svgContent");
+      const flipStage = document.getElementById("flipStage");
+      const flipCard = document.getElementById("flipCard");
+      const lockBar = document.getElementById("lockBar");
+      const crumbText = document.getElementById("crumbText");
+      const sceneActions = document.getElementById("sceneActions");
+      const dialogueBox = document.getElementById("dialogueBox");
+      const dialogueLabel = document.getElementById("dialogueLabel");
+      const dialogueText = document.getElementById("dialogueText");
+
+      function triggerPageTurn() {
+        svg.classList.remove("page-turn");
+        void svg.offsetWidth;
+        svg.classList.add("page-turn");
+      }
+
+      function setDialogue(label, text) {
+        dialogueLabel.textContent = label;
+        dialogueText.textContent = text;
+        dialogueBox.classList.remove("updated");
+        void dialogueBox.offsetWidth;
+        dialogueBox.classList.add("updated");
+      }
+
+      function setActions(btns) {
+        sceneActions.innerHTML = "";
+        btns.forEach((b) => {
+          const el = document.createElement("button");
+          el.textContent = b.label;
+          if (b.primary) el.className = "primary";
+          el.addEventListener("click", b.onClick);
+          sceneActions.appendChild(el);
+        });
+      }
+
+      function hideFlip() {
+        flipStage.classList.remove("open");
+        flipCard.classList.remove("flipped");
+        document.getElementById("mainSvg").style.display = "block";
+      }
+
+      function showFlip(frontSvg, backSvg, label, text) {
+        document.getElementById("mainSvg").style.display = "none";
+        document.getElementById("flipFront").innerHTML = `<svg viewBox="0 0 900 300">${frontSvg}</svg>`;
+        document.getElementById("flipBack").innerHTML = `<svg viewBox="0 0 900 300">${backSvg}</svg>`;
+        flipCard.classList.remove("flipped");
+        flipStage.classList.add("open");
+        setDialogue(label, text);
+      }
+
+      flipCard.addEventListener("click", () => {
+        flipCard.classList.toggle("flipped");
+        if (flipCard.dataset.mode === "wedding") {
+          setDialogue(
+            "推理筆記",
+            flipCard.classList.contains("flipped")
+              ? "照片背面寫著「2008年5月7號」。"
+              : "這是一張看起來非常幸福的結婚照，兩個人笑得靠得很近，像還來不及想到後來會走散。"
+          );
+        }
+      });
+
+      function renderCabinet() {
+        mailOpened = false;
+        lockBar.classList.remove("open");
+        hideFlip();
+        crumbText.textContent = "主衣櫃";
+        setActions([]);
+
+        story.drawCabinet(svg);
+        story.zones.forEach((z) => {
+          const g = document.createElementNS(NS, "g");
+          g.setAttribute("class", "hit");
+          g.innerHTML = `
+            <circle class="breath" cx="${z.x}" cy="${z.y}" r="12" fill="${z.color}" stroke="#eef5fc" stroke-width="2.5" />
+            <rect class="hit-stroke" x="${z.x - 52}" y="${z.y + 16}" width="104" height="24" rx="5" fill="#0f1926" stroke="${z.color}" stroke-width="1.3" />
+            <text x="${z.x}" y="${z.y + 32}" fill="#eef5fc" font-size="11" font-weight="700" text-anchor="middle">${z.label}</text>
+          `;
+          g.addEventListener("click", () => renderZone(z.id));
+          svg.appendChild(g);
+        });
+
+        setDialogue("觀察筆記", "「他們有名字，卻在最後一哩路失去了歸屬。」");
+      }
+
+      function renderZone(id) {
+        lockBar.classList.remove("open");
+        hideFlip();
+        flipCard.dataset.mode = "";
+        setActions([{ label: "返回主衣櫃", onClick: renderCabinet }]);
+
+        if (id === "coat") {
+          crumbText.textContent = "主衣櫃 → 衣物特寫";
+          svg.innerHTML = `
+            <rect x="0" y="0" width="960" height="520" fill="#131f2e" />
+            <path d="M230 65 L730 65 L790 495 L170 495 Z" fill="#3a4c5e" stroke="#6f89a6" stroke-width="3" />
+            <rect x="330" y="255" width="300" height="175" rx="8" fill="#2c3b4a" stroke="#859fb8" stroke-width="2.5" />
+            <g class="hit" id="pocketCorner">
+              <polygon points="510,255 605,255 605,298 510,298" fill="#efe6d5" stroke="#4da3ff" stroke-width="2.5" />
+              <circle class="breath" cx="558" cy="276" r="10" fill="#4da3ff" stroke="#fff" stroke-width="2" />
+            </g>
+          `;
+          document.getElementById("pocketCorner").addEventListener("click", () => {
+            if (key === "lin") {
+              showFlip(
+                `<rect width="900" height="300" fill="#e9dec8"/><text x="60" y="80" fill="#1f2933" font-size="28" font-weight="700">台鐵區間車票・台北 → 彰化</text><text x="60" y="140" fill="#4b5563" font-size="22">2019.04.19 NO.0419-A</text>`,
+                `<rect width="900" height="300" fill="#dfd3bc"/><text x="60" y="125" fill="#27272a" font-size="26">「9/22記得再打一通電話……</text><text x="60" y="170" fill="#27272a" font-size="26">如果還是沒人接就算了。」</text>`,
+                "推理筆記",
+                "車票邊角磨損，路線是台北往彰化。背面的留言像是已經反覆確認過很多次。"
+              );
+            } else {
+              showFlip(
+                `<rect width="900" height="300" fill="#e5dccb"/><text x="60" y="85" fill="#1f2933" font-size="26" font-weight="700">工作服口袋・折疊便條</text><text x="60" y="150" fill="#334155" font-size="22">「A 棟夜班／工地散工，現領。」</text>`,
+                `<rect width="900" height="300" fill="#d3c6b2"/><text x="60" y="150" fill="#7f1d1d" font-size="24">無雇主章、無勞保字號。</text>`,
+                "推理筆記",
+                "口袋裡只有簡短的現領備註，沒有任何正式聘僱或身分登記。"
+              );
+            }
+          });
+          setDialogue("觀察筆記", "口袋邊緣露出一小截紙角。");
+        }
+
+        if (id === "box") {
+          crumbText.textContent = "主衣櫃 → 收納盒";
+          if (key === "lin") {
+            svg.innerHTML = `
+              <rect x="0" y="0" width="960" height="520" fill="#111b29" />
+              <rect x="150" y="105" width="660" height="315" rx="10" fill="#7c6348" stroke="#b09372" stroke-width="3" />
+              <g class="hit" id="weddingPhotoHit">
+                <rect x="215" y="165" width="235" height="190" rx="4" fill="#efe6d5" stroke="#c5b498" stroke-width="2.5" />
+                <circle cx="295" cy="235" r="20" fill="#8b7355" />
+                <circle cx="370" cy="235" r="20" fill="#a68c6e" />
+                <path d="M265 320 Q332 270 400 320 Z" fill="#6b5845" />
+                <circle class="breath" cx="332" cy="260" r="11" fill="#4da3ff" stroke="#fff" stroke-width="2" />
+              </g>
+              <g class="hit" id="billHit">
+                <rect x="510" y="165" width="245" height="190" rx="4" fill="#f5efe2" stroke="#c5b498" stroke-width="2.5" />
+                <line x1="535" y1="215" x2="725" y2="215" stroke="#94a3b8" stroke-width="3" />
+                <line x1="535" y1="245" x2="680" y2="245" stroke="#cbd5e1" stroke-width="3" />
+                <text x="535" y="295" fill="#7c2d12" font-size="20" font-weight="700">逾期未繳 NT$420</text>
+                <circle class="breath" cx="632" cy="325" r="11" fill="#e05252" stroke="#fff" stroke-width="2" />
+              </g>
+            `;
+            document.getElementById("weddingPhotoHit").addEventListener("click", () => {
+              flipCard.dataset.mode = "wedding";
+              showFlip(
+                `<rect width="900" height="300" fill="#efe6d5"/><circle cx="385" cy="120" r="36" fill="#8b7355"/><circle cx="515" cy="120" r="36" fill="#a68c6e"/><path d="M315 268 Q450 175 585 268 Z" fill="#6b5845"/><text x="450" y="290" fill="#475569" font-size="16" text-anchor="middle">結婚照</text>`,
+                `<rect width="900" height="300" fill="#ddd2be"/><text x="450" y="160" fill="#1e293b" font-size="34" font-weight="700" text-anchor="middle">2008年5月7號</text>`,
+                "推理筆記",
+                "這是一張看起來非常幸福的結婚照，兩個人笑得靠得很近，像還來不及想到後來會走散。"
+              );
+            });
+            document.getElementById("billHit").addEventListener("click", () => {
+              triggerPageTurn();
+              setDialogue("推理筆記", "超商繳費單顯示逾期未繳 NT$420，連日常帳單都已經無力負擔。");
+            });
+            setDialogue("觀察筆記", "收納盒裡放著一張相片與一張繳費單。");
+          } else {
+            svg.innerHTML = `
+              <rect x="0" y="0" width="960" height="520" fill="#111b29" />
+              <rect x="180" y="120" width="600" height="290" rx="10" fill="#685647" stroke="#a38a73" stroke-width="3" />
+              <g class="hit" id="idCopy">
+                <rect x="290" y="165" width="380" height="205" rx="4" fill="#efe6d5" stroke="#4da3ff" stroke-width="2.5" />
+                <text x="325" y="220" fill="#1f2933" font-size="24" font-weight="700">身分資料影本（缺漏）</text>
+                <text x="325" y="268" fill="#64748b" font-size="20">姓名：雅惠（代稱）</text>
+                <text x="325" y="308" fill="#7f1d1d" font-size="20">證號：□□□□□□□□（模糊缺頁）</text>
+                <circle class="breath" cx="620" cy="325" r="10" fill="#4da3ff" stroke="#fff" stroke-width="2" />
+              </g>
+            `;
+            document.getElementById("idCopy").addEventListener("click", () => {
+              triggerPageTurn();
+              setDialogue("推理筆記", "影本缺了關鍵欄位，無法比對出合法戶籍或居留身分。");
+            });
+            setDialogue("觀察筆記", "收納箱底層壓著一張缺漏的證件影本。");
+          }
+        }
+
+        if (id === "folded") {
+          crumbText.textContent = "主衣櫃 → 折疊衣物夾層";
+          svg.innerHTML = `
+            <rect x="0" y="0" width="960" height="520" fill="#111b29" />
+            <rect x="130" y="95" width="700" height="145" rx="14" fill="#5a4b48" stroke="#857470" stroke-width="3" />
+            <rect x="130" y="295" width="700" height="145" rx="14" fill="#473c3a" stroke="#756562" stroke-width="3" />
+            <g class="hit" id="foldedItem">
+              <polygon points="415,235 555,235 555,302 415,302" fill="#efe6d5" stroke="#4da3ff" stroke-width="3" />
+              <circle class="breath" cx="485" cy="268" r="12" fill="#4da3ff" stroke="#fff" stroke-width="2.5" />
+            </g>
+          `;
+          document.getElementById("foldedItem").addEventListener("click", () => {
+            if (key === "chen") {
+              svg.innerHTML = `
+                <rect x="0" y="0" width="960" height="520" fill="#0d1520" />
+                <rect x="90" y="65" width="780" height="390" rx="8" fill="#efe6d5" stroke="#c5b498" stroke-width="3" />
+                <text x="150" y="155" fill="#1f2933" font-size="28" font-weight="700">家裡的大家：</text>
+                <text x="150" y="220" fill="#334155" font-size="24">「我已經在市區租了有陽台的房子，薪水穩定，不用替我擔心。」</text>
+                <text x="780" y="330" fill="#334155" font-size="22" text-anchor="end">雅惠</text>
+              `;
+              triggerPageTurn();
+              setDialogue("推理筆記", "信封沒有郵票也沒有寄件地址，寫著體面的生活，卻與現況完全對不上。");
+            } else {
+              showFlip(
+                `<rect width="900" height="300" fill="#e6dfd3"/><rect x="120" y="45" width="660" height="210" fill="#cbbda6" stroke="#8a7960" stroke-width="2"/><text x="450" y="160" fill="#334155" font-size="26" text-anchor="middle">育幼院團體合照</text>`,
+                `<rect width="900" height="300" fill="#d5cbb9"/><text x="450" y="158" fill="#1e293b" font-size="30" font-weight="700" text-anchor="middle">周柏宇 陽光育幼院</text>`,
+                "推理筆記",
+                "合照正面沒有寫名字，翻過來才看到「周柏宇 陽光育幼院」的字跡。"
+              );
+            }
+          });
+          setDialogue("觀察筆記", "兩件折好的衣服中間夾著紙張。");
+        }
+
+        if (id === "drawer") {
+          crumbText.textContent = "主衣櫃 → 抽屜";
+          if (key === "lin") {
+            svg.innerHTML = `
+              <rect x="0" y="0" width="960" height="520" fill="#101924" />
+              <rect x="115" y="75" width="730" height="370" rx="10" fill="#2c3a4b" stroke="#6c84a0" stroke-width="3" />
+              <rect x="140" y="100" width="680" height="320" rx="6" fill="#1d2836" />
+              <g class="hit" data-med="藥罐">
+                <circle cx="240" cy="185" r="46" fill="#c97a3b" stroke="#f3d5b5" stroke-width="3" />
+                <circle cx="240" cy="185" r="24" fill="#9c5622" />
+                <circle cx="345" cy="195" r="38" fill="#5e96ae" stroke="#dceef5" stroke-width="3" />
+                <circle cx="432" cy="180" r="42" fill="#d9b44a" stroke="#fff3c4" stroke-width="3" />
+                <circle class="breath" cx="345" cy="195" r="10" fill="#4da3ff" stroke="#fff" stroke-width="2" />
+              </g>
+              <g class="hit" data-doc="診斷證明書">
+                <rect x="175" y="275" width="185" height="115" rx="4" fill="#efe6d5" stroke="#c5b498" stroke-width="2" />
+                <text x="267" y="338" fill="#1f2933" font-size="20" font-weight="700" text-anchor="middle">診斷證明書</text>
+              </g>
+              <g class="hit" data-doc="就診收據">
+                <rect x="385" y="275" width="185" height="115" rx="4" fill="#f5efe2" stroke="#c5b498" stroke-width="2" />
+                <text x="477" y="338" fill="#1f2933" font-size="20" font-weight="700" text-anchor="middle">就診收據</text>
+              </g>
+              <g class="hit" data-doc="開藥收據">
+                <rect x="595" y="275" width="185" height="115" rx="4" fill="#ebe2d0" stroke="#c5b498" stroke-width="2" />
+                <text x="687" y="338" fill="#1f2933" font-size="20" font-weight="700" text-anchor="middle">開藥收據</text>
+              </g>
+            `;
+            svg.querySelector("[data-med]").addEventListener("click", () => {
+              triggerPageTurn();
+              setDialogue("推理筆記", "抽屜裡滾著好幾個藥罐，長期用藥紀錄沒有家屬簽名欄。");
+            });
+            svg.querySelectorAll("[data-doc]").forEach((el) => {
+              el.addEventListener("click", () => {
+                triggerPageTurn();
+                const name = el.dataset.doc;
+                setDialogue("推理筆記", `${name}疊在抽屜底層，門診與住院紀錄反覆出現。`);
+              });
+            });
+            setDialogue("觀察筆記", "拉開抽屜，裡面散落著藥罐與醫療單據。");
+          } else {
+            svg.innerHTML = `
+              <rect x="0" y="0" width="960" height="520" fill="#0d1520" />
+              <rect x="115" y="70" width="730" height="380" rx="8" fill="#efe6d5" stroke="#b8a68a" stroke-width="3" />
+              <text x="165" y="135" fill="#1f2933" font-size="28" font-weight="700">工作排版表</text>
+              <text x="165" y="195" fill="#334155" font-size="22">週一～週三 23:00–05:00 A 棟夜班清潔（現領）</text>
+              <text x="165" y="245" fill="#334155" font-size="22">週四～週五 07:00–17:00 地下工地雜工（現領）</text>
+              <text x="165" y="295" fill="#334155" font-size="22">週六    不定時   港口搬運（現領）</text>
+              <text x="165" y="365" fill="#7f1d1d" font-size="20">備註：不簽到、不報真名、不留聯絡電話</text>
+            `;
+            triggerPageTurn();
+            setDialogue("推理筆記", "排班表排得極滿，全是深夜與臨時工，沒有任何正式公司抬頭。");
+          }
+        }
+
+        if (id === "safe") {
+          crumbText.textContent = "主衣櫃 → 保險櫃";
+          drawLinSafe();
+        }
+
+        if (id === "shelf") {
+          crumbText.textContent = "主衣櫃 → 層架";
+          drawZhouShelf();
+        }
+
+        if (id === "bag") {
+          crumbText.textContent = "主衣櫃 → 鏡底行囊";
+          svg.innerHTML = `
+            <rect x="0" y="0" width="960" height="520" fill="#0d1520" />
+            <rect x="145" y="80" width="670" height="360" rx="8" fill="#efe6d5" stroke="#b8a68a" stroke-width="3" />
+            <text x="200" y="150" fill="#1f2933" font-size="28" font-weight="700">陽光育幼院・結案證明</text>
+            <text x="200" y="215" fill="#334155" font-size="22">當事人：周柏宇</text>
+            <text x="200" y="265" fill="#334155" font-size="22">身分狀態：無父母、無手足，自幼安置至成年結案。</text>
+            <text x="200" y="325" fill="#475569" font-size="20">法定直系血親：無</text>
+          `;
+          triggerPageTurn();
+          setDialogue("推理筆記", "行囊裡收著育幼院結案證明，他從起點就沒有直系家屬。");
+        }
+
+        if (id === "mail") {
+          crumbText.textContent = "主衣櫃 → 跨國郵件";
+          drawZhouMail();
+        }
+      }
+
+      function drawLinSafe() {
+        lockBar.classList.remove("open");
+        if (safeStage === "closed") {
+          svg.innerHTML = `
+            <rect x="0" y="0" width="960" height="520" fill="#0e1723" />
+            <rect x="220" y="85" width="520" height="350" rx="12" fill="#7c3636" stroke="#d96b6b" stroke-width="3" />
+            <g class="hit" id="keypadZone">
+              <rect x="422" y="198" width="116" height="124" rx="8" fill="#231214" stroke="#f3c6c6" stroke-width="2.5" />
+              <circle cx="456" cy="234" r="7" fill="#9ca3af" />
+              <circle cx="480" cy="234" r="7" fill="#9ca3af" />
+              <circle cx="504" cy="234" r="7" fill="#9ca3af" />
+              <circle cx="456" cy="260" r="7" fill="#9ca3af" />
+              <circle cx="480" cy="260" r="7" fill="#9ca3af" />
+              <circle cx="504" cy="260" r="7" fill="#9ca3af" />
+              <circle class="breath" cx="480" cy="292" r="10" fill="#e05252" stroke="#fff" stroke-width="2" />
+            </g>
+          `;
+          document.getElementById("keypadZone").addEventListener("click", () => {
+            enteredCode = "";
+            safeStage = "keypad";
+            triggerPageTurn();
+            drawLinSafe();
+          });
+          setDialogue("觀察筆記", "保險櫃正中間有一塊按鍵區。");
+        } else if (safeStage === "keypad") {
+          const keys = [
+            "1", "2", "3",
+            "4", "5", "6",
+            "7", "8", "9",
+            "*", "0", "#"
+          ];
+          const display = (enteredCode + "----").slice(0, 4).split("").join(" ");
+          let padSvg = "";
+          keys.forEach((k, i) => {
+            const col = i % 3;
+            const row = Math.floor(i / 3);
+            const x = 345 + col * 95;
+            const y = 175 + row * 68;
+            padSvg += `
+              <g class="hit" data-key="${k}">
+                <rect class="key-bg" x="${x}" y="${y}" width="80" height="54" rx="8" fill="#182636" stroke="#5d7996" stroke-width="2" />
+                <text x="${x + 40}" y="${y + 35}" fill="#e6eef7" font-size="24" font-weight="700" text-anchor="middle">${k}</text>
+              </g>
+            `;
+          });
+          svg.innerHTML = `
+            <rect x="0" y="0" width="960" height="520" fill="#0e1723" />
+            <rect x="295" y="65" width="370" height="395" rx="14" fill="#1a2736" stroke="#5d7996" stroke-width="3" />
+            <rect x="345" y="95" width="270" height="60" rx="8" fill="#091019" stroke="#4da3ff" stroke-width="2" />
+            <text id="codeDisplay" x="480" y="135" fill="#4da3ff" font-size="30" font-family="monospace" letter-spacing="8" text-anchor="middle">${display}</text>
+            ${padSvg}
+          `;
+          svg.querySelectorAll("[data-key]").forEach((btn) => {
+            btn.addEventListener("click", () => {
+              const k = btn.dataset.key;
+              if (k === "*") {
+                enteredCode = "";
+                drawLinSafe();
+                setDialogue("觀察筆記", "已清除輸入。");
+                return;
+              }
+              if (k === "#") {
+                if (enteredCode === story.code) {
+                  safeStage = "open";
+                  triggerPageTurn();
+                  drawLinSafe();
+                } else {
+                  enteredCode = "";
+                  drawLinSafe();
+                  setDialogue("觀察筆記", "密碼不符。");
+                }
+                return;
+              }
+              if (enteredCode.length < 4) {
+                enteredCode += k;
+                if (enteredCode.length === 4) {
+                  if (enteredCode === story.code) {
+                    safeStage = "open";
+                    triggerPageTurn();
+                    drawLinSafe();
+                  } else {
+                    enteredCode = "";
+                    drawLinSafe();
+                    setDialogue("觀察筆記", "密碼不符。");
+                  }
+                } else {
+                  drawLinSafe();
+                }
+              }
+            });
+          });
+          setDialogue("觀察筆記", "或許與相片背面的日期有關。");
+        } else {
+          svg.innerHTML = `
+            <rect x="0" y="0" width="960" height="520" fill="#0e1723" />
+            <rect x="135" y="75" width="690" height="370" rx="10" fill="#253446" stroke="#8fa4bc" stroke-width="3" />
+            <g class="hit" id="idCardHit">
+              <rect x="195" y="150" width="255" height="220" rx="8" fill="#efe6d5" stroke="#c5b498" stroke-width="2.5" />
+              <text x="225" y="205" fill="#1f2933" font-size="24" font-weight="700">國民身分證</text>
+              <text x="225" y="248" fill="#475569" font-size="19">林志明</text>
+              <circle class="breath" cx="322" cy="318" r="11" fill="#4da3ff" stroke="#fff" stroke-width="2" />
+            </g>
+            <g class="hit" id="passbookHit">
+              <rect x="510" y="150" width="255" height="220" rx="8" fill="#dbe6f0" stroke="#7c96b0" stroke-width="2.5" />
+              <text x="540" y="205" fill="#1e293b" font-size="24" font-weight="700">存摺</text>
+              <text x="540" y="248" fill="#475569" font-size="19">最後刷新明細</text>
+              <circle class="breath" cx="637" cy="318" r="11" fill="#e05252" stroke="#fff" stroke-width="2" />
+            </g>
+          `;
+          document.getElementById("idCardHit").addEventListener("click", () => {
+            showFlip(
+              `<rect width="900" height="300" fill="#efe6d5"/><text x="70" y="95" fill="#1f2933" font-size="30" font-weight="700">中華民國國民身分證</text><text x="70" y="155" fill="#334155" font-size="24">姓名：林志明</text><text x="70" y="205" fill="#475569" font-size="22">戶籍地址：彰化縣</text>`,
+              `<rect width="900" height="300" fill="#e2d7c3"/><text x="70" y="115" fill="#334155" font-size="24">役別／註記：已核對</text><text x="70" y="175" fill="#7f1d1d" font-size="24" font-weight="700">配偶：陳怡君（歿）</text>`,
+              "推理筆記",
+              "身分證背面配偶欄寫著「陳怡君（歿）」，他曾經有過一個家。"
+            );
+          });
+          document.getElementById("passbookHit").addEventListener("click", () => {
+            triggerPageTurn();
+            setDialogue("推理筆記", "存摺餘額：NT$19。");
+          });
+          setDialogue("推理筆記", "保險櫃打開了，裡面放著身分證與存摺。");
+        }
+      }
+
+      function drawZhouShelf() {
+        svg.innerHTML = `
+          <rect x="0" y="0" width="960" height="520" fill="#111b29" />
+          <rect x="140" y="340" width="680" height="28" rx="4" fill="#8c7862" />
+          <g class="hit" data-book="other1">
+            <rect x="215" y="150" width="95" height="190" rx="4" fill="#6f4e37" stroke="#b69878" stroke-width="2" />
+            <text x="262" y="250" fill="#efe6d5" font-size="16" text-anchor="middle">舊誌</text>
+          </g>
+          <g class="hit" data-book="census">
+            <rect x="335" y="125" width="120" height="215" rx="4" fill="#46637f" stroke="#4da3ff" stroke-width="2.5" />
+            <circle class="breath" cx="395" cy="232" r="11" fill="#4da3ff" stroke="#fff" stroke-width="2" />
+          </g>
+          <g class="hit" data-book="other2">
+            <rect x="480" y="160" width="100" height="180" rx="4" fill="#526578" stroke="#8fa4bc" stroke-width="2" />
+            <text x="530" y="255" fill="#e6eef7" font-size="16" text-anchor="middle">手冊</text>
+          </g>
+          <g class="hit" data-book="other3">
+            <rect x="605" y="140" width="110" height="200" rx="4" fill="#8b7355" stroke="#c8b090" stroke-width="2" />
+            <text x="660" y="245" fill="#1f2933" font-size="16" text-anchor="middle">年鑑</text>
+          </g>
+        `;
+        svg.querySelectorAll("[data-book]").forEach((el) => {
+          el.addEventListener("click", () => {
+            if (el.dataset.book === "census") {
+              triggerPageTurn();
+              svg.innerHTML = `
+                <rect x="0" y="0" width="960" height="520" fill="#0d1520" />
+                <rect x="135" y="75" width="690" height="370" rx="8" fill="#efe6d5" stroke="#b8a68a" stroke-width="3" />
+                <text x="190" y="150" fill="#1f2933" font-size="28" font-weight="700">戶籍謄本</text>
+                <text x="190" y="220" fill="#334155" font-size="24">當事人：周柏宇</text>
+                <text x="190" y="275" fill="#334155" font-size="24">直系血親：無</text>
+                <text x="190" y="330" fill="#475569" font-size="22">旁系親屬：僅列海外居住地註記</text>
+              `;
+              setDialogue("推理筆記", "謄本上沒有直系血親，只列著遠房旁系與海外地址。");
+            } else {
+              triggerPageTurn();
+              setDialogue("觀察筆記", "這本書裡沒有戶籍紀錄，換另一本看看。");
+            }
+          });
+        });
+        setDialogue("觀察筆記", "層架上排著幾本書。");
+      }
+
+      function drawZhouMail() {
+        if (!mailOpened) {
+          svg.innerHTML = `
+            <rect x="0" y="0" width="960" height="520" fill="#0e1723" />
+            <g class="hit" id="zhouSeal">
+              <rect x="170" y="95" width="620" height="330" rx="8" fill="#efe6d5" stroke="#b8a68a" stroke-width="3" />
+              <polygon points="170,95 480,275 790,95" fill="#dfd3bc" stroke="#b8a68a" stroke-width="2.5" />
+              <circle class="breath" cx="480" cy="272" r="13" fill="#e05252" stroke="#fff" stroke-width="2.5" />
+              <text x="220" y="340" fill="#1f2933" font-size="22" font-weight="700">寄件：海外旁系親屬</text>
+              <text x="220" y="382" fill="#7f1d1d" font-size="20">收件：周柏宇 遺體認領通知回覆</text>
+            </g>
+          `;
+          document.getElementById("zhouSeal").addEventListener("click", () => {
+            mailOpened = true;
+            triggerPageTurn();
+            drawZhouMail();
+          });
+          setDialogue("觀察筆記", "寄件人是海外旁系親屬，封口已經被拆開過。");
+        } else {
+          svg.innerHTML = `
+            <rect x="0" y="0" width="960" height="520" fill="#0e1723" />
+            <rect x="130" y="75" width="700" height="370" rx="8" fill="#f5efe2" stroke="#c5b498" stroke-width="3" />
+            <text x="180" y="150" fill="#1f2933" font-size="25" font-weight="700">寄件：海外旁系親屬</text>
+            <line x1="180" y1="180" x2="780" y2="180" stroke="#c5b498" stroke-width="2" />
+            <text x="180" y="250" fill="#1e293b" font-size="23">「多年沒見了，跨國機票太貴、手續也太麻煩，</text>
+            <text x="180" y="292" fill="#1e293b" font-size="23">我們沒辦法回來幫忙處理遺體。」</text>
+            <g class="hit" id="zhouFold">
+              <text class="svg-btn-text" x="180" y="408" fill="#64748b" font-size="16" font-weight="700">◂ 折回信件</text>
+            </g>
+          `;
+          document.getElementById("zhouFold").addEventListener("click", () => {
+            mailOpened = false;
+            triggerPageTurn();
+            drawZhouMail();
+          });
+          setDialogue("推理筆記", "親戚拒絕返台認領，理由全集中在跨國成本與麻煩。");
+        }
+      }
+
+      function switchPage(mode) {
+        const isCab = mode === "cabinet";
+        document.getElementById("cabinetPage").style.display = isCab ? "grid" : "none";
+        document.getElementById("notePage").classList.toggle("open", !isCab);
+        document.getElementById("btnCabinet").classList.toggle("active", isCab);
+        document.getElementById("btnNote").classList.toggle("active", !isCab);
+      }
+
+      document.getElementById("btnCabinet").addEventListener("click", () => switchPage("cabinet"));
+      document.getElementById("btnNote").addEventListener("click", () => switchPage("note"));
+      document.getElementById("backBtn").addEventListener("click", () => switchPage("cabinet"));
+
+      document.getElementById("submitGuessBtn").addEventListener("click", () => {
+        const guess = document.getElementById("guessName").value;
+        const ok = guess === story.answer;
+        const out = document.getElementById("guessOutput");
+        const extra = document.getElementById("noteText").value.trim();
+        const targetStory = STORIES[
+          guess === "林志明" ? "lin" : guess === "陳雅惠" ? "chen" : "zhou"
+        ];
+        out.style.display = "block";
+        out.textContent =
+          `你的推論：${guess}\n` +
+          `比對結果：${ok ? "與這座衣櫃的線索吻合" : "與你翻到的線索略有出入，可再回衣櫃核對"}\n` +
+          `・關係：${document.getElementById("guessRelation").value}\n` +
+          `・痕跡：${document.getElementById("guessEconomy").value}\n` +
+          `・主因：${document.getElementById("guessReason").value}` +
+          (extra ? `\n・筆記：${extra}` : "") +
+          `\n\n【${guess}・背景故事】\n${targetStory.backstory}`;
+      });
+
+      renderCabinet();
+    })();
+  </script>
+</body>
+</html>
